@@ -1,0 +1,8 @@
+{
+  "name": "desk-cat",
+  "version": "0.1.0",
+  "description": "A pixel-art cat above the text box that acts out what Claude is doing, with a kitten for each running subagent",
+  "author": { "name": "InkrootStudio" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

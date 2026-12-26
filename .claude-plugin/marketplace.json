@@ -1,0 +1,5 @@
+{
+  "name": "inkrootstudio",
+  "owner": { "name": "InkrootStudio" },
+  "plugins": [{ "name": "desk-cat", "source": "./" }]
+}
