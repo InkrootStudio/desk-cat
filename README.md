@@ -1,5 +1,7 @@
 # desk-cat
 
+Kitty cat to keep you company.
+
 A small pixel-art cat for Claude Code. It sits just above the text box and acts out what Claude is doing.
 
 | When Claude is… | The cat… |
