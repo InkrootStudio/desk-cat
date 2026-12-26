@@ -9,7 +9,7 @@ A small pixel-art cat for Claude Code. It sits just above the text box and acts 
 | running commands or editing files | bats at a keyboard |
 | reading or searching files, or reading web pages | puts on glasses and reads a book |
 | thinking, writing a reply or using any other tool | chases its tail |
-| idle | naps on a cushion |
+| idle | naps on a cushion, and now and then goes for a stroll or chases a butterfly |
 
 Each running subagent adds a kitten with a ball of yarn. Up to five are drawn, and a number counts the rest.
 
@@ -34,6 +34,7 @@ In the Claude desktop app: click **+** next to the prompt box, then **Plugins**,
 ## Good to know
 
 - The cat doesn't appear in Claude Code in a terminal, which can't draw SVG. It was made for the desktop app's Code tab.
+- An idle cat naps for about 20 seconds, then strolls to the far end and back. After another nap a butterfly turns up, and she chases it. In a narrow window she just naps.
 - Quick actions stay on show for at least 1.5 seconds, so the cat can lag slightly behind.
 - If your system asks for reduced motion, the cat should hold still.
 - It looks at the names of the tools Claude uses, whether Claude is working, and which subagents are running. It doesn't look at your files or messages, and it uses no network.

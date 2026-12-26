@@ -23,6 +23,8 @@ const INK = {
   U: '#5a8cc4',
   a: '#e8607a', // yarn
   A: '#b83f5a',
+  v: '#8f7ae0', // butterfly
+  m: '#ffd166',
 }
 
 const HEAD = [
@@ -299,6 +301,58 @@ const napping = () => {
   ]
 }
 
+// Out and about, always facing right; the stage turns her round.
+const outdoors = (legs, lifted, tail, face, up = 0, bob = 0) => {
+  const c = canvas(W, H)
+  legs.forEach((x, i) => c.stamp(LEG, x, (lifted.includes(i) ? 21 : 22) - up))
+  c.limb(tail.map(([x, y]) => [x, y - up]))
+  c.stamp(SIDE, 6, 16 + bob - up).stamp(face, 20, 9 + bob - up)
+  legs.forEach(x => c.stamp(['ff'], x + 1, 22 + bob - up).stamp(['ff'], x + 1, 22 - up))
+  return c
+}
+
+const TAIL_UP = [[7, 17], [4, 14], [4, 10], [6, 6]]
+const TAIL_UP_SWAY = [[7, 17], [4, 14], [3, 10], [3, 6]]
+const TAIL_BACK = [[7, 17], [4, 16], [2, 13]]
+
+const walking = () => [
+  [outdoors([6, 10, 19, 23], [1, 3], TAIL_UP, LOOK_RIGHT), 170],
+  [outdoors([8, 11, 17, 21], [], TAIL_UP, LOOK_RIGHT, 0, -1), 170],
+  [outdoors([6, 10, 19, 23], [0, 2], TAIL_UP_SWAY, LOOK_RIGHT), 170],
+  [outdoors([8, 11, 17, 21], [], TAIL_UP_SWAY, LOOK_RIGHT, 0, -1), 170],
+]
+
+const running = () => [
+  [outdoors([4, 8, 21, 24], [0, 3], TAIL_BACK, LOOK_RIGHT, 1), 90],
+  [outdoors([10, 12, 15, 17], [], TAIL_BACK, LOOK_RIGHT, 0, -1), 90],
+]
+
+const leaping = () => [[outdoors([4, 7, 22, 25], [2, 3], TAIL_BACK, LOOK_RIGHT, 6), 1000]]
+
+const sitting = () => {
+  const frame = (face, tip) =>
+    canvas(W, H)
+      .limb([[23, 22], [29, 22], [32, 19], [32 + tip, 14]])
+      .stamp(CHEST, 14, 16)
+      .stamp(LEG, 14, 22)
+      .stamp(LEG, 21, 22)
+      .stamp(face, 13, 7)
+  return [
+    [frame(FACE, 0), 500],
+    [frame(ASLEEP, 1), 140],
+    [frame(LOOK_RIGHT, 1), 500],
+  ]
+}
+
+const cushion = () => [[canvas(W, H).stamp(CUSHION, 3, 22), 1000]]
+
+const BUTTERFLY_OPEN = ['vv...vv', 'vmv.vmv', '.vvovv.', '.vmomv.', '.vv.vv.']
+const BUTTERFLY_SHUT = ['..v.v..', '..vov..', '..vov..', '..vov..', '..v.v..']
+const fluttering = () => [
+  [canvas(7, 5).stamp(BUTTERFLY_OPEN, 0, 0), 110],
+  [canvas(7, 5).stamp(BUTTERFLY_SHUT, 0, 0), 90],
+]
+
 // ---- The kittens -----------------------------------------------------------
 
 const KITTEN_HEAD = ['.o.....o.', 'ofo...ofo', 'ofpooopfo', 'offfsfffo']
@@ -343,7 +397,7 @@ const COATS = [
 
 // ---- Frames to SVG ---------------------------------------------------------
 
-// One path to a colour: each run of pixels is a bar one pixel high.
+// One path to a colour: each run of pixels is a stroke one pixel thick.
 const paint = (frame, inks) => {
   const paths = {}
   frame.cells.forEach((row, y) => {
@@ -351,17 +405,17 @@ const paint = (frame, inks) => {
       const ink = row[x]
       let end = x + 1
       while (end < row.length && row[end] === ink) end += 1
-      if (ink !== '.') paths[ink] = `${paths[ink] ?? ''}M${x} ${y}h${end - x}v1h-${end - x}z`
+      if (ink !== '.') paths[ink] = `${paths[ink] ?? ''}M${x} ${y}.5h${end - x}`
       x = end
     }
   })
   return Object.entries(paths)
-    .map(([ink, d]) => `<path fill="${inks[ink]}" d="${d}"/>`)
+    .map(([ink, d]) => `<path stroke="${inks[ink]}" d="${d}"/>`)
     .join('')
 }
 
-const svg = (frames, scale, inks = INK, delay = 0) => {
-  const { width, height } = frames[0][0]
+// Frames as a stack of groups that take turns: `id` keeps their CSS apart.
+const reel = (frames, id = '', inks = INK, delay = 0) => {
   const total = frames.reduce((sum, [, ms]) => sum + ms, 0)
   const pct = ms => `${+((ms / total) * 100).toFixed(3)}%`
   let at = 0
@@ -370,18 +424,28 @@ const svg = (frames, scale, inks = INK, delay = 0) => {
   frames.forEach(([frame, ms], i) => {
     const from = at
     at += ms
-    const steps = [
-      from > 0 ? '0%{visibility:hidden}' : '',
-      `${pct(from)}{visibility:visible}`,
-      at < total ? `${pct(at)}{visibility:hidden}` : '',
-    ].join('')
-    css += `@keyframes k${i}{${steps}}.f${i}{animation:k${i} ${total}ms step-end ${-delay}ms infinite}`
-    body += `<g class="f f${i}">${paint(frame, inks)}</g>`
+    if (frames.length > 1) {
+      const steps = [
+        from > 0 ? '0%{visibility:hidden}' : '',
+        `${pct(from)}{visibility:visible}`,
+        at < total ? `${pct(at)}{visibility:hidden}` : '',
+      ].join('')
+      css += `@keyframes k${id}${i}{${steps}}.f${id}${i}{animation:k${id}${i} ${total}ms step-end ${-delay}ms infinite}`
+    }
+    body += `<g class="${i > 0 ? 'f ' : ''}f${id}${i}">${paint(frame, inks)}</g>`
   })
-  // With motion off, or CSS stripped of its animation, the first frame stands.
-  css = `.f{visibility:hidden}.f0{visibility:visible}${css}@media (prefers-reduced-motion:reduce){.f{animation:none}}`
+  return { css, body }
+}
+
+// With motion off, or CSS stripped of its animation, the first frame stands.
+const BASE_CSS = '.f{visibility:hidden}'
+const STILL_CSS = '@media (prefers-reduced-motion:reduce){*{animation:none!important}}'
+
+const svg = (frames, scale, inks = INK, delay = 0) => {
+  const { width, height } = frames[0][0]
+  const { css, body } = reel(frames, '', inks, delay)
   return {
-    source: `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges"><style>${css}</style>${body}</svg>`,
+    source: `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges"><style>${BASE_CSS}${css}${STILL_CSS}</style>${body}</svg>`,
     width: width * scale,
     height: height * scale,
   }
@@ -401,3 +465,116 @@ export const KITTENS = COATS.map((coat, i) => ({
   ...svg(kittenPlay(), SCALE, { ...INK, ...coat }, i * 370),
   alt: 'A kitten playing with yarn',
 }))
+
+// ---- The idle stage --------------------------------------------------------
+
+const CAT_W = W * SCALE
+const WALK = 45 // pixels a second
+const RUN = 130
+const FIRST_NAP = 20_000
+const NAP = 40_000
+
+/** The narrowest strip worth a stroll; below it she just naps. */
+export const MIN_STAGE = 200
+
+// What an idle cat does, over and over: nap, stroll to the far end and back,
+// nap, chase a butterfly to the far end, walk home. Places are written against
+// the drawing's own width (100vw), so she turns at the edge wherever that is.
+export const stage = width => {
+  const HOME = '0px'
+  const FAR = `calc(100vw - ${CAT_W}px)`
+  const distance = width - CAT_W
+  const stroll = Math.round((distance / WALK) * 1000)
+  const dash = Math.round((distance / RUN) * 1000)
+
+  // [pose, how long, where she ends up, which way she faces]
+  const script = [
+    ['nap', FIRST_NAP, HOME, 1],
+    ['sit', 1300, HOME, 1],
+    ['walk', stroll, FAR, 1],
+    ['sit', 2200, FAR, 1],
+    ['walk', stroll, HOME, -1],
+    ['sit', 1100, HOME, 1],
+    ['nap', NAP, HOME, 1],
+    ['sit', 1500, HOME, 1],
+    ['run', dash, FAR, 1],
+    ['leap', 420, FAR, 1],
+    ['sit', 2600, FAR, 1],
+    ['walk', stroll, HOME, -1],
+    ['sit', 1100, HOME, 1],
+  ]
+  const total = script.reduce((sum, [, ms]) => sum + ms, 0)
+  const pct = ms => `${+((ms / total) * 100).toFixed(4)}%`
+
+  const starts = []
+  script.reduce((at, [, ms]) => (starts.push(at), at + ms), 0)
+  const chase = script.findIndex(([pose]) => pose === 'run')
+
+  // Each pose is up only in its own scenes.
+  const shows = pose =>
+    script
+      .map(([p], i) => `${pct(starts[i])}{opacity:${p === pose ? 1 : 0}}`)
+      .join('')
+
+  // Two pixels a step, so she stays on the grid.
+  const steps = `steps(${Math.max(1, Math.round(distance / 2))})`
+  let here = HOME
+  const travel = script
+    .map(([, , there], i) => {
+      const line = `${pct(starts[i])}{transform:translateX(${here});animation-timing-function:${here === there ? 'step-end' : steps}}`
+      here = there
+      return line
+    })
+    .join('')
+  const facing = script
+    .map(([, , , way], i) => `${pct(starts[i])}{transform:scaleX(${way})}`)
+    .join('')
+
+  // The butterfly drifts in over the sleeping cat, leads her down the strip
+  // just out of reach, and is up and away as she leaps.
+  const off = starts[chase]
+  const flight = [
+    [0, '100vw', -20],
+    [off - 8000, '100vw', 4],
+    [off - 2500, '74px', 6],
+    [off, '84px', 14],
+    [off + dash, 'calc(100vw - 16px)', 16],
+    [off + dash + 420, 'calc(100vw - 30px)', -20],
+    [total, '100vw', -20],
+  ]
+    .map(([ms, x, y]) => `${pct(ms)}{transform:translate(${x},${y}px)}`)
+    .join('')
+
+  const loop = (name, frames, timing) =>
+    `@keyframes ${name}{${frames}}.${name}{animation:${name} ${total}ms ${timing} infinite}`
+
+  const poses = { nap: napping(), sit: sitting(), walk: walking(), run: running(), leap: leaping() }
+  let css = BASE_CSS
+  const pose = name => {
+    const { css: own, body } = reel(poses[name], name)
+    css += own + loop(`on-${name}`, shows(name), 'step-end')
+    return `<g class="on-${name}"${name === 'nap' ? '' : ' opacity="0"'}>${body}</g>`
+  }
+
+  const napper = pose('nap')
+  const roamer = ['sit', 'walk', 'run', 'leap'].map(pose).join('')
+  const wings = reel(fluttering(), 'fly')
+  css += wings.css
+  css += loop('travel', travel, 'linear') + loop('facing', facing, 'step-end')
+  css += loop('flight', flight, 'linear')
+  css += `.facing{transform-origin:${CAT_W / 2}px 0}`
+  css += '@keyframes bob{to{transform:translateY(-7px)}}.bob{animation:bob 420ms ease-in-out infinite alternate}'
+  css += STILL_CSS
+
+  const big = `<g transform="scale(${SCALE})">`
+  return {
+    source:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${H * SCALE}" shape-rendering="crispEdges"><style>${css}</style>` +
+      `${big}${reel(cushion(), 'bed').body}${napper}</g>` +
+      `<g class="travel"><g class="facing">${big}${roamer}</g></g></g>` +
+      `<g class="flight" transform="translate(-40,-40)"><g class="bob">${big}${wings.body}</g></g></g></svg>`,
+    width,
+    height: H * SCALE,
+    alt: 'A cat napping on a cushion, off for a stroll now and then',
+  }
+}

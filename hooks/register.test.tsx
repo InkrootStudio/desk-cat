@@ -26,7 +26,9 @@ const alts = async (ui: any) =>
 
 test('naps when idle and chases its tail while thinking', async $ => {
   const idle = await $.ui.mount({ ...BAND, props: props(false) } as any)
-  expect(await alts(idle)).toEqual(['A cat napping on a cushion'])
+  expect(await alts(idle)).toEqual([
+    'A cat napping on a cushion, off for a stroll now and then',
+  ])
   await idle.unmount()
 
   const busy = await $.ui.mount({ ...BAND, props: props(true) } as any)
@@ -91,5 +93,40 @@ test("a subagent's tools don't move the cat, and results pass through", async ($
   const mine = await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
   expect((mine as any).result).toEqual({ stdout: 'hi' })
   expect(await alts(ui)).toEqual(['A cat batting at a keyboard'])
+  await ui.unmount()
+})
+
+test('an idle cat has the strip to roam, less what the kittens take', async ($, on) => {
+  mock.clock(on)
+  on('agent.list', () => ({ value: [agent('a')] }) as any)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const widths = async (bodyColumns: number) => {
+    const ui = await $.ui.mount({
+      ...BAND, props: { ...props(false), bodyColumns },
+    } as any)
+    const all = (await ui.findAll({ type: 'Svg' })).map((s: any) => s.props.width)
+    await ui.unmount()
+    return all
+  }
+
+  expect(await widths(90)).toEqual([720])
+  expect(await widths(20)).toEqual([80])
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(await widths(90)).toEqual([668, 44])
+})
+
+test('the fullest drawing stays well inside the size a tree may have', async ($, on) => {
+  const clock = mock.clock(on)
+  on('agent.list', () => ({ value: ['a', 'b', 'c', 'd', 'e'].map(id => agent(id)) }) as any)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10)
+
+  const ui = await $.ui.mount({
+    ...BAND, props: { ...props(false), bodyColumns: 200 },
+  } as any)
+  const all = (await ui.findAll({ type: 'Svg' })).map((s: any) => s.props)
+  expect(all.length).toBe(6)
+  expect(JSON.stringify(all).length < 80_000).toBe(true)
   await ui.unmount()
 })

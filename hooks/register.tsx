@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Act, Kitten } from '../types'
-import { CAT, KITTENS } from './sprites.js'
+import { CAT, KITTENS, MIN_STAGE, stage } from './sprites.js'
 
 const act = atom({ plugin: 'desk-cat', key: 'act' } as const, null as Act)
 const kittens = atom(
@@ -30,6 +30,10 @@ const HOLD_MS = 1500
 const RECOUNT_MS = 2000
 // The most kittens drawn; the rest are a number beside them.
 const MAX_KITTENS = 5
+// The app gives the strip's width in columns, each about this many pixels.
+const COLUMN_PX = 8
+// What a kitten or the count beside them takes off the idle cat's strip.
+const KITTEN_PX = 52
 
 const running = new Map<number, Act>()
 let calls = 0
@@ -136,8 +140,15 @@ export const register: Register = on => {
 
     const doing = await read($, act)
     const litter = await read($, kittens)
-    const cat = CAT[e.props.isWorking ? (doing ?? 'think') : 'nap']
     const extra = litter.length - MAX_KITTENS
+    const room =
+      e.props.bodyColumns * COLUMN_PX -
+      Math.min(litter.length, MAX_KITTENS + 1) * KITTEN_PX
+    const cat = e.props.isWorking
+      ? CAT[doing ?? 'think']
+      : room < MIN_STAGE
+        ? CAT.nap
+        : stage(room)
     const { Box, Svg, Text } = $.ui.resolve(e)
 
     return (
